@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Firefox](https://img.shields.io/badge/firefox-128%2B-orange)](#install)
 [![Manifest V3](https://img.shields.io/badge/manifest-V3-blue)](src/manifest.json)
+[![Made with AI](https://img.shields.io/badge/Made%20with-AI-lightgrey)](https://github.com/mefengl/made-by-ai)
 
 Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. Vanilla JS, one content script, zero dependencies, no build toolchain required.
 
