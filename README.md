@@ -57,6 +57,15 @@ Requirements:
 - `zip` or `7z` — for packaging
 - `python3` — only needed to regenerate the icons (stdlib only, no pip packages)
 
+## Tests
+
+```bash
+npm install
+npm test        # vitest: repo parsing, theme, cache, API, panel rendering, manifest, build output
+```
+
+CI (`.github/workflows/ci.yml`) runs `npm test` and the build check on every push to `main` and on every pull request, and uploads the built zip as an artifact.
+
 ## Firefox Add-ons (AMO) readiness
 
 The codebase is kept compliant with the [AMO Add-on Policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) so the listing passes automated and manual review without friction:
@@ -85,6 +94,8 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 
 ```text
 .
+├── .github/
+│   └── workflows/ci.yml  # tests + build on every push/PR (Node 24)
 ├── src/
 │   ├── manifest.json    # MV3 manifest · Firefox ≥ 128 · content script on github.com/*
 │   ├── content.js       # the whole extension: panel, clipboard, cache, API
@@ -92,7 +103,9 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 ├── scripts/
 │   ├── build.sh         # packs src/ into dist/github-extra.zip
 │   └── make_icons.py    # draws the icons without any image libraries
-├── situp.sh             # one-shot bootstrap used to scaffold this repo (not needed to build or run)
+├── tests/               # vitest suite: content logic, manifest, build output
+├── vitest.config.js
+├── package.json
 └── dist/                # build output (gitignored)
 ```
 

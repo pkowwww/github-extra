@@ -25,11 +25,11 @@
     const mode = document.documentElement.getAttribute('data-color-mode');
     if (mode === 'dark') return true;
     if (mode === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
 
-  function getRepoFromUrl() {
-    const parts = location.pathname.split('/').filter(Boolean);
+  function getRepoFromUrl(pathname = location.pathname) {
+    const parts = pathname.split('/').filter(Boolean);
     if (parts.length < 2) return null;
     const [owner, repo] = parts;
     if (SKIP.has(owner.toLowerCase())) return null;
@@ -293,4 +293,22 @@
   document.addEventListener('turbo:render', render);
   window.addEventListener('popstate', render);
   render();
+
+  if (typeof globalThis !== 'undefined') {
+    globalThis.__githubExtra = {
+      isDarkTheme,
+      getRepoFromUrl,
+      getDomDefaultBranch,
+      getCurrentBranch,
+      readCache,
+      writeCache,
+      fetchRepoData,
+      copyText,
+      render,
+      CACHE_PREFIX,
+      COLLAPSE_KEY,
+      CACHE_TTL,
+      SKIP
+    };
+  }
 })();
