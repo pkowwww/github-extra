@@ -14,6 +14,13 @@
 
   let renderToken = 0;
 
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
   function isDarkTheme() {
     const mode = document.documentElement.getAttribute('data-color-mode');
     if (mode === 'dark') return true;
@@ -150,37 +157,25 @@
     `;
     shadow.append(style);
 
-    const panel = document.createElement('div');
-    panel.className = 'panel';
+    const panel = el('div', 'panel');
+    const head = el('div', 'head');
 
-    const head = document.createElement('div');
-    head.className = 'head';
+    const title = el('div', 'title');
+    title.append(el('span', 'dot'), el('span', null, 'GH+'), el('span', 'repo', owner + '/' + repo));
 
-    const title = document.createElement('div');
-    title.className = 'title';
-    title.innerHTML = '<span class="dot"></span><span>GH+</span><span class="repo"></span>';
-    title.querySelector('.repo').textContent = owner + '/' + repo;
-
-    const collapseBtn = document.createElement('button');
-    collapseBtn.className = 'btn-icon';
-    collapseBtn.textContent = '—';
+    const collapseBtn = el('button', 'btn-icon', '—');
     collapseBtn.title = 'Свернуть';
     collapseBtn.onclick = () => toggleCollapsed(true);
 
     head.append(title, collapseBtn);
 
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = 'загрузка…';
+    const meta = el('div', 'meta', 'загрузка…');
 
-    const buttons = document.createElement('div');
-    buttons.className = 'buttons';
+    const buttons = el('div', 'buttons');
 
-    const pill = document.createElement('button');
-    pill.className = 'collapsed hidden';
-    pill.innerHTML = '<span class="dot"></span><span></span>';
-    pill.querySelector('span:last-child').textContent = 'GH+ ' + owner + '/' + repo;
+    const pill = el('button', 'collapsed hidden');
     pill.title = 'Развернуть GitHub Extra';
+    pill.append(el('span', 'dot'), el('span', null, 'GH+ ' + owner + '/' + repo));
     pill.onclick = () => toggleCollapsed(false);
 
     function toggleCollapsed(state) {
@@ -198,9 +193,7 @@
     const currentBranch = getCurrentBranch(parts);
 
     function addCopyBtn(label, getValue) {
-      const b = document.createElement('button');
-      b.className = 'copy';
-      b.textContent = label;
+      const b = el('button', 'copy', label);
       b.title = typeof getValue === 'function' ? getValue() : getValue;
       b.onclick = async () => {
         const val = typeof getValue === 'function' ? getValue() : getValue;
@@ -213,14 +206,34 @@
       return b;
     }
 
+    function addOpenBtn(label, getUrl, tooltip) {
+      const b = el('button', 'copy', label);
+      b.title = tooltip || (typeof getUrl === 'function' ? getUrl() : getUrl);
+      b.onclick = () => {
+        const url = typeof getUrl === 'function' ? getUrl() : getUrl;
+        window.open(url, '_blank', 'noopener');
+        b.textContent = '✓';
+        b.classList.add('ok');
+        setTimeout(() => { b.textContent = label; b.classList.remove('ok'); }, 900);
+      };
+      buttons.append(b);
+      return b;
+    }
+
+    const zipUrl = () => {
+      const br = currentBranch || defaultBranch || 'main';
+      return 'https://github.com/' + owner + '/' + repo + '/archive/refs/heads/' + br + '.zip';
+    };
+
     addCopyBtn('ssh', 'git clone git@github.com:' + owner + '/' + repo + '.git');
     addCopyBtn('https', 'git clone https://github.com/' + owner + '/' + repo + '.git');
     addCopyBtn('shallow', 'git clone --depth 1 https://github.com/' + owner + '/' + repo + '.git');
     addCopyBtn('gh', 'gh repo clone ' + owner + '/' + repo);
-    const zipBtn = addCopyBtn('zip', () => {
-      const br = currentBranch || defaultBranch || 'main';
-      return 'https://github.com/' + owner + '/' + repo + '/archive/refs/heads/' + br + '.zip';
-    });
+    const zipBtn = addCopyBtn('zip', zipUrl);
+    addOpenBtn('dl', zipUrl, 'Скачать архив текущей ветки');
+    if (parts[2] === 'blob' && parts.length >= 5) {
+      addCopyBtn('raw', 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + parts[3] + '/' + parts.slice(4).join('/'));
+    }
     addCopyBtn('slug', owner + '/' + repo);
 
     panel.append(head, meta, buttons);
@@ -231,7 +244,7 @@
       setDefaultBranch: (br) => {
         if (br) {
           defaultBranch = br;
-          zipBtn.title = 'https://github.com/' + owner + '/' + repo + '/archive/refs/heads/' + br + '.zip';
+          zipBtn.title = zipUrl();
         }
       }
     };
@@ -264,6 +277,8 @@
       const bits = [];
       if (typeof data.size === 'number') bits.push((data.size / 1024).toFixed(1) + ' MiB');
       if (data.default_branch) bits.push('ветка ' + data.default_branch);
+      if (data.language) bits.push(data.language);
+      if (data.license && data.license.spdx_id && data.license.spdx_id !== 'NOASSERTION') bits.push(data.license.spdx_id);
       if (data.created_at) bits.push('создан ' + data.created_at.slice(0, 10));
       if (typeof data.stargazers_count === 'number') bits.push('★ ' + data.stargazers_count);
       if (data.archived) bits.push('ARCHIVED');

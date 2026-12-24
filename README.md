@@ -13,18 +13,20 @@ Lightweight Firefox MV3 extension that adds a compact floating panel on every Gi
 
 Click a button and the command is copied to the clipboard (shown in the tooltip before copying):
 
-| Button | What gets copied |
+| Button | What it does |
 | --- | --- |
-| `ssh` | `git clone git@github.com:owner/repo.git` |
-| `https` | `git clone https://github.com/owner/repo.git` |
-| `shallow` | `git clone --depth 1 https://github.com/owner/repo.git` |
-| `gh` | `gh repo clone owner/repo` |
-| `zip` | Archive URL of the branch you are currently viewing |
-| `slug` | `owner/repo` |
+| `ssh` | Copies `git clone git@github.com:owner/repo.git` |
+| `https` | Copies `git clone https://github.com/owner/repo.git` |
+| `shallow` | Copies `git clone --depth 1 https://github.com/owner/repo.git` |
+| `gh` | Copies `gh repo clone owner/repo` |
+| `zip` | Copies the archive URL of the branch you are currently viewing |
+| `dl` | Opens the current-branch archive in a new tab (direct download) |
+| `raw` | Copies `https://raw.githubusercontent.com/owner/repo/<ref>/<path>` for the open file — shown on file (blob) pages only |
+| `slug` | Copies `owner/repo` |
 
 ### Repo stats
 
-One line under the buttons shows size (MiB), default branch, creation date, ★ stars and an `ARCHIVED` flag. Data comes from a single unauthenticated request to `api.github.com` and is cached in `localStorage` for **30 minutes**, so the 60 req/h rate limit is rarely hit. When the limit is exhausted the panel just falls back to showing the current branch.
+One line under the buttons shows size (MiB), default branch, primary language, license (SPDX id), creation date, ★ stars and an `ARCHIVED` flag. Data comes from a single unauthenticated request to `api.github.com` and is cached in `localStorage` for **30 minutes**, so the 60 req/h rate limit is rarely hit. When the limit is exhausted the panel just falls back to showing the current branch.
 
 ### Panel UI
 
@@ -56,16 +58,45 @@ Requirements:
 - `zip` or `7z` — for packaging
 - `python3` — only needed to regenerate the icons (stdlib only, no pip packages)
 
+## Tests
+
+```bash
+npm install
+npm test        # vitest: repo parsing, theme, cache, API, panel rendering, manifest, build output
+```
+
+CI (`.github/workflows/ci.yml`) runs `npm test` and the build check on every push to `main` and on every pull request, and uploads the built zip as an artifact.
+
+## Firefox Add-ons (AMO) readiness
+
+The codebase is kept compliant with the [AMO Add-on Policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) so the listing passes automated and manual review without friction:
+
+- **No remote code.** Everything (panel logic, styles, icons) ships inside the package; there is no `eval`, no remote `<script>`, no minification or obfuscation.
+- **Minimal permissions.** No `host_permissions` at all: the single stats request goes to `api.github.com`, which is CORS-open, so the content script does not need elevated access. The only thing requested is a content script on `github.com/*`.
+- **Data collection disclosure.** The manifest declares `data_collection_permissions: { required: ["none"] }` (mandatory for new AMO submissions since November 2025). Cache and UI state live only in the user's own `localStorage`.
+- **No HTML injection.** All panel markup is built with DOM APIs (`createElement` / `textContent`), no `innerHTML` anywhere.
+- **Reviewability.** Human-readable source, no build transforms — the zip is the source code.
+
+Pre-submit gate:
+
+```bash
+npx web-ext lint --source-dir src
+```
+
+To publish: build the zip, upload it at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/), fill in the listing (summary, screenshots, category) — the MIT license is already declared in the repository and manifest metadata.
+
 ## How it works and privacy
 
 - The only network request is `GET https://api.github.com/repos/<owner>/<repo>` — unauthenticated, at most one per repo per 30 minutes (cache).
-- No accounts, no analytics, no telemetry, no remote code. The manifest declares `data_collection_permissions: { required: ["none"] }`.
+- No accounts, no analytics, no telemetry, no remote code.
 - Cache and the collapsed/expanded state live entirely in the page's `localStorage` under the `gh-extra:` prefix.
 
 ## Project structure
 
 ```text
 .
+├── .github/
+│   └── workflows/ci.yml  # tests + build on every push/PR (Node 24)
 ├── src/
 │   ├── manifest.json    # MV3 manifest · Firefox ≥ 128 · content script on github.com/*
 │   ├── content.js       # the whole extension: panel, clipboard, cache, API
@@ -73,7 +104,9 @@ Requirements:
 ├── scripts/
 │   ├── build.sh         # packs src/ into dist/github-extra.zip
 │   └── make_icons.py    # draws the icons without any image libraries
-├── situp.sh             # one-shot bootstrap used to scaffold this repo (not needed to build or run)
+├── tests/               # vitest suite: content logic, manifest, build output
+├── vitest.config.js
+├── package.json
 └── dist/                # build output (gitignored)
 ```
 
