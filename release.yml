@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Bump the version before releasing"
+        type: choice
+        options:
+          - none
+          - patch
+          - minor
+          - major
+        default: none
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          check-latest: true
+          cache: npm
+
+      # Manual runs can bump the version first. The commit is pushed with
+      # GITHUB_TOKEN, which by itself never triggers other workflows.
+      - name: Bump version (manual run with bump)
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        run: |
+          git pull --rebase origin main
+          NEW_VERSION=$(python3 scripts/bump_version.py "${{ inputs.bump }}")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/manifest.json package.json
+          git commit -m "chore: bump version to ${NEW_VERSION}"
+          git push origin HEAD:main
+          echo "Bumped version to ${NEW_VERSION}"
+
+      - name: Read version from manifest
+        id: ver
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('src/manifest.json'))['version'])")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check if the release already exists
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            echo "Release ${TAG} already exists - nothing to do"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.guard.outputs.exists == 'false'
+        run: npm ci
+
+      - name: Run tests
+        if: steps.guard.outputs.exists == 'false'
+        run: npm test
+
+      - name: Build extension zip
+        if: steps.guard.outputs.exists == 'false'
+        run: |
+          npm run build
+          cp dist/github-extra.zip "dist/github-extra-${{ steps.ver.outputs.version }}.zip"
+          ls -lh dist/
+
+      - name: Publish GitHub release
+        if: steps.guard.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${{ steps.ver.outputs.version }}"
+          gh release create "${TAG}" \
+            --target "$(git rev-parse HEAD)" \
+            --title "GitHub Extra ${TAG}" \
+            --generate-notes \
+            dist/github-extra.zip \
+            "dist/github-extra-${VER}.zip"
