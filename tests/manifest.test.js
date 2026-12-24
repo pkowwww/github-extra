@@ -38,7 +38,7 @@ describe('manifest.json', () => {
     }
   });
 
-  it('only requests api.github.com host permission', () => {
-    expect(manifest.host_permissions).toEqual(['https://api.github.com/*']);
+  it('requests no elevated host permissions (api.github.com is CORS-open)', () => {
+    expect(manifest.host_permissions).toBeUndefined();
   });
 });
