@@ -1,0 +1,7 @@
+*.zip
+*.xpi
+*.crx
+.DS_Store
+dist/
+web-ext-artifacts/
+__pycache__/
