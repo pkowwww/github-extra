@@ -21,6 +21,8 @@ describe('build', () => {
     const names = listZip(zipPath);
     expect(names).toContain('manifest.json');
     expect(names).toContain('content.js');
+    expect(names).toContain('popup.html');
+    expect(names).toContain('popup.js');
     expect(names).toContain('icons/icon-128.png');
     expect(names).not.toContain('src/manifest.json');
     expect(names.some((n) => n.startsWith('icons/'))).toBe(true);

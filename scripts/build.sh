@@ -5,6 +5,7 @@ rm -rf dist/stage
 mkdir -p dist/stage
 ./node_modules/.bin/tsc -p tsconfig.json
 cp src/manifest.json dist/stage/manifest.json
+cp src/popup.html dist/stage/popup.html
 cp -R src/icons dist/stage/icons
 rm -f dist/github-extra.zip
 if command -v zip >/dev/null 2>&1; then

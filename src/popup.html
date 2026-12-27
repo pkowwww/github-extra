@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitHub Extra</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #656d76;
+    --accent: #1f883d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .menu { display: flex; flex-direction: column; gap: 7px; width: 220px; padding: 10px 12px; }
+  .head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+  .muted { color: var(--muted); font-weight: 400; }
+  label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  input { margin: 0; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="menu">
+  <div class="head"><span class="dot"></span><span>GH+</span><span class="muted">Настройки</span></div>
+  <label><input type="checkbox" id="clone">Клонирование</label>
+  <label><input type="checkbox" id="archive">Архив</label>
+  <label><input type="checkbox" id="raw">raw (файлы)</label>
+  <label><input type="checkbox" id="slug">slug</label>
+  <label><input type="checkbox" id="stats">Статистика</label>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

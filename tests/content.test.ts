@@ -124,11 +124,15 @@ describe('fetchRepoData', () => {
 });
 
 describe('settings', () => {
-  it('uses defaults and persists values', () => {
-    expect(lib.readSettings()).toEqual({ clone: true, archive: true, raw: true, slug: true, stats: true });
-    const settings = { clone: false, archive: true, raw: false, slug: true, stats: false };
-    lib.writeSettings(settings);
-    expect(lib.readSettings()).toEqual(settings);
+  it('uses defaults without extension storage', async () => {
+    await expect(lib.loadSettings()).resolves.toEqual({ clone: true, archive: true, raw: true, slug: true, stats: true });
+  });
+
+  it('loads values from extension storage', async () => {
+    const get = vi.fn().mockResolvedValue({ settings: { clone: false, stats: false } });
+    vi.stubGlobal('browser', { storage: { local: { get } } });
+    await expect(lib.loadSettings()).resolves.toEqual({ clone: false, archive: true, raw: true, slug: true, stats: false });
+    expect(get).toHaveBeenCalledWith('settings');
   });
 });
 
@@ -172,7 +176,13 @@ describe('render', () => {
   });
 
   it('applies saved settings to the panel', async () => {
-    lib.writeSettings({ clone: false, archive: true, raw: true, slug: false, stats: false });
+    vi.stubGlobal('browser', {
+      storage: {
+        local: {
+          get: vi.fn().mockResolvedValue({ settings: { clone: false, archive: true, raw: true, slug: false, stats: false } })
+        }
+      }
+    });
     window.history.replaceState({}, '', '/pkowwww/github-extra');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,

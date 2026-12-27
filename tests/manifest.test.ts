@@ -41,4 +41,9 @@ describe('manifest.json', () => {
   it('requests no elevated host permissions (api.github.com is CORS-open)', () => {
     expect(manifest.host_permissions).toBeUndefined();
   });
+
+  it('exposes toolbar popup and only local storage permission', () => {
+    expect(manifest.action?.default_popup).toBe('popup.html');
+    expect(manifest.permissions).toEqual(['storage']);
+  });
 });

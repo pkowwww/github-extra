@@ -9,5 +9,5 @@
     "rootDir": "src",
     "removeComments": true
   },
-  "include": ["src/content.ts"]
+  "include": ["src/content.ts", "src/popup.ts"]
 }

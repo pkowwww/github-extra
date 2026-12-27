@@ -4,7 +4,7 @@
 [![Firefox](https://img.shields.io/badge/firefox-128%2B-orange)](#install)
 [![Manifest V3](https://img.shields.io/badge/manifest-V3-blue)](src/manifest.json)
 
-Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. TypeScript source compiled to one vanilla JS content script, zero runtime dependencies.
+Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. TypeScript source compiled to vanilla JS, zero runtime dependencies.
 
 ## Features
 
@@ -27,10 +27,13 @@ Click a button and the command is copied to the clipboard (shown in the tooltip 
 
 One line under the buttons shows size (MiB), default branch, primary language, license (SPDX id), creation date, ★ stars and an `ARCHIVED` flag. Data comes from a single unauthenticated request to `api.github.com` and is cached in `localStorage` for **30 minutes**, so the 60 req/h rate limit is rarely hit. When the limit is exhausted or the request fails, expired cached stats are shown instead.
 
+### Extension menu
+
+Click the extension icon in the toolbar to toggle clone commands, archive buttons, `raw`, `slug` and the stats line. Settings are stored in `browser.storage.local` and apply to open GitHub tabs immediately.
+
 ### Panel UI
 
 - Collapsible — folds into a small `GH+ owner/repo` pill, state is remembered
-- Settings (⚙) — toggle clone commands, archive buttons, `raw`, `slug` and the stats line; saved in `localStorage`
 - Follows GitHub's dark/light theme automatically
 - All styles are isolated in a **Shadow DOM**: nothing leaks in or out, and GitHub CSS can't break the panel
 - Follows SPA navigation (`turbo:load` / `turbo:render` / `popstate`) without reloads
@@ -50,7 +53,7 @@ Temporary add-ons are removed when Firefox restarts. For permanent use, sign the
 
 ```bash
 npm ci                         # install dev dependencies (TypeScript, Vitest)
-./scripts/build.sh             # compile content.ts → content.js and pack dist/github-extra.zip
+./scripts/build.sh             # compile content.ts and popup.ts, then pack dist/github-extra.zip
 ./scripts/make_icons.sh        # regenerate src/icons/*.png (48/96/128 px)
 ```
 
@@ -85,8 +88,8 @@ Under the hood this runs `bash scripts/bump_version.sh <type>`, which bumps the 
 The codebase is kept compliant with the [AMO Add-on Policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) so the listing passes automated and manual review without friction:
 
 - **No remote code.** Everything (panel logic, styles, icons) ships inside the package; TypeScript is compiled ahead of time to readable JS, with no `eval`, no remote `<script>`, no minification or obfuscation.
-- **Minimal permissions.** No `host_permissions` at all: the single stats request goes to `api.github.com`, which is CORS-open, so the content script does not need elevated access. The only thing requested is a content script on `github.com/*`.
-- **Data collection disclosure.** The manifest declares `data_collection_permissions: { required: ["none"] }` (mandatory for new AMO submissions since November 2025). Cache and UI state live only in the user's own `localStorage`.
+- **Minimal permissions.** Only `storage` (for the toolbar settings) and a content script on `github.com/*`. No `host_permissions` at all: the single stats request goes to `api.github.com`, which is CORS-open, so the content script does not need elevated access.
+- **Data collection disclosure.** The manifest declares `data_collection_permissions: { required: ["none"] }` (mandatory for new AMO submissions since November 2025). Settings, cache and UI state stay local.
 - **No HTML injection.** All panel markup is built with DOM APIs (`createElement` / `textContent`), no `innerHTML` anywhere.
 - **Reviewability.** Human-readable source, no build transforms — the zip is the source code.
 
@@ -102,7 +105,7 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 
 - The only network request is `GET https://api.github.com/repos/<owner>/<repo>` — unauthenticated, at most one per repo per 30 minutes (cache).
 - No accounts, no analytics, no telemetry, no remote code.
-- Cache, settings and the collapsed/expanded state live entirely in the page's `localStorage` under the `gh-extra:` prefix.
+- Toolbar settings live in the extension's local storage (`browser.storage.local`). Cache and the collapsed/expanded state live in the page's `localStorage` under the `gh-extra:` prefix.
 
 ## Project structure
 
@@ -114,10 +117,12 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 │       └── release.yml  # tests + build + GitHub release on push to main
 ├── src/
 │   ├── manifest.json    # MV3 manifest · Firefox ≥ 128 · content script on github.com/*
-│   ├── content.ts       # the whole extension: panel, settings, clipboard, cache, API
+│   ├── content.ts       # panel, clipboard, cache, API, settings sync
+│   ├── popup.html       # toolbar settings menu
+│   ├── popup.ts         # toolbar settings logic
 │   └── icons/           # icon-48/96/128.png, generated by make_icons.sh
 ├── scripts/
-│   ├── build.sh         # compiles content.ts and packs dist/github-extra.zip
+│   ├── build.sh         # compiles TS and packs dist/github-extra.zip
 │   ├── make_icons.sh    # regenerates the icons without external tools
 │   └── bump_version.sh  # bumps the version in manifest.json + package.json
 ├── tests/               # vitest suite: content logic, manifest, build output

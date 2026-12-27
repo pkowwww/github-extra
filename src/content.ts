@@ -1,7 +1,7 @@
 (() => {
   const CACHE_PREFIX = 'gh-extra:v1:';
   const COLLAPSE_KEY = 'gh-extra:collapsed';
-  const SETTINGS_KEY = 'gh-extra:settings';
+  const SETTINGS_KEY = 'settings';
   const CACHE_TTL = 30 * 60 * 1000;
 
   interface RepoInfo {
@@ -96,27 +96,26 @@
     return getDomDefaultBranch();
   }
 
-  function readSettings(): Settings {
+  function normalizeSettings(raw?: Partial<Settings> | null): Settings {
+    return {
+      clone: raw?.clone !== false,
+      archive: raw?.archive !== false,
+      raw: raw?.raw !== false,
+      slug: raw?.slug !== false,
+      stats: raw?.stats !== false
+    };
+  }
+
+  async function loadSettings(): Promise<Settings> {
+    const api = (globalThis as any).browser ?? (globalThis as any).chrome;
+    const storage = api?.storage?.local;
+    if (!storage) return { ...DEFAULT_SETTINGS };
     try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (!raw) return { ...DEFAULT_SETTINGS };
-      const parsed = JSON.parse(raw) as Partial<Settings>;
-      return {
-        clone: parsed.clone !== false,
-        archive: parsed.archive !== false,
-        raw: parsed.raw !== false,
-        slug: parsed.slug !== false,
-        stats: parsed.stats !== false
-      };
+      const res = await storage.get(SETTINGS_KEY);
+      return normalizeSettings(res?.[SETTINGS_KEY]);
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
-  }
-
-  function writeSettings(settings: Settings): void {
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch {}
   }
 
   function readCache(key: string, allowStale = false): RepoData | null {
@@ -183,14 +182,13 @@
     }
   }
 
-  function buildPanel(owner: string, repo: string, parts: string[]) {
+  function buildPanel(owner: string, repo: string, parts: string[], settings: Settings) {
     const host = document.createElement('div');
     host.id = 'gh-extra-host';
     host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483647;';
 
     const shadow = host.attachShadow({ mode: 'open' });
     const dark = isDarkTheme();
-    const settings = readSettings();
 
     const vars = dark
       ? '--bg:#0d1117;--bg2:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#3fb950;--danger:#f85149;'
@@ -209,18 +207,14 @@
         box-shadow:0 8px 24px rgba(0,0,0,.25);
       }
       .head { display:flex;align-items:center;justify-content:space-between;gap:8px; }
-      .title { display:flex;align-items:center;gap:6px;font-weight:600;min-width:0; }
+      .title { display:flex;align-items:center;gap:6px;font-weight:600; }
       .dot { width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;flex:0 0 auto; }
-      .repo { color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px; }
-      .head-actions { display:flex;gap:4px;align-items:center;flex:0 0 auto; }
+      .repo { color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px; }
       .btn-icon {
         background:var(--bg2);border:1px solid var(--border);color:var(--text);
         border-radius:5px;cursor:pointer;padding:2px 6px;font:inherit;line-height:1;
       }
       .btn-icon:hover { border-color:var(--accent); }
-      .settings { display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid var(--border); }
-      .setting { display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text); }
-      .setting input { accent-color:var(--accent);margin:0; }
       .meta { color:var(--muted);font-size:11px;display:flex;flex-wrap:wrap;gap:6px; }
       .buttons { display:flex;flex-wrap:wrap;gap:6px; }
       button.copy {
@@ -245,21 +239,13 @@
     const title = el('div', 'title');
     title.append(el('span', 'dot'), el('span', null, 'GH+'), el('span', 'repo', owner + '/' + repo));
 
-    const actions = el('div', 'head-actions');
     const collapseBtn = el('button', 'btn-icon', '—');
     collapseBtn.type = 'button';
     collapseBtn.title = 'Свернуть';
     collapseBtn.onclick = () => toggleCollapsed(true);
 
-    const settingsBtn = el('button', 'btn-icon', '⚙');
-    settingsBtn.type = 'button';
-    settingsBtn.title = 'Настройки';
-    settingsBtn.setAttribute('aria-expanded', 'false');
+    head.append(title, collapseBtn);
 
-    actions.append(settingsBtn, collapseBtn);
-    head.append(title, actions);
-
-    const settingsBox = el('div', 'settings hidden');
     const meta = el('div', 'meta', 'загрузка…');
     const buttons = el('div', 'buttons');
 
@@ -269,32 +255,6 @@
       raw: [],
       slug: []
     };
-
-    settingsBtn.onclick = () => {
-      const open = !settingsBox.classList.toggle('hidden');
-      settingsBtn.setAttribute('aria-expanded', String(open));
-    };
-
-    const optionDefs: Array<[keyof Settings, string]> = [
-      ['clone', 'Клонирование'],
-      ['archive', 'Архив'],
-      ['raw', 'raw (файлы)'],
-      ['slug', 'slug'],
-      ['stats', 'Статистика']
-    ];
-    for (const [key, labelText] of optionDefs) {
-      const label = el('label', 'setting');
-      const input = el('input');
-      input.type = 'checkbox';
-      input.checked = settings[key];
-      input.onchange = () => {
-        settings[key] = input.checked;
-        writeSettings(settings);
-        applySettings();
-      };
-      label.append(input, el('span', null, labelText));
-      settingsBox.append(label);
-    }
 
     const pill = el('button', 'collapsed hidden');
     pill.type = 'button';
@@ -381,7 +341,7 @@
     }
 
     applySettings();
-    panel.append(head, settingsBox, meta, buttons);
+    panel.append(head, meta, buttons);
 
     return {
       host,
@@ -402,8 +362,11 @@
     const info = getRepoFromUrl();
     if (!info) return;
 
+    const settings = await loadSettings();
+    if (token !== renderToken) return;
+
     const { owner, repo, parts } = info;
-    const ui = buildPanel(owner, repo, parts);
+    const ui = buildPanel(owner, repo, parts, settings);
     const branch = getCurrentBranch(parts);
     ui.setMeta('ветка ' + branch);
     document.body.append(ui.host);
@@ -437,6 +400,10 @@
   document.addEventListener('turbo:load', render);
   document.addEventListener('turbo:render', render);
   window.addEventListener('popstate', render);
+  const extensionApi = (globalThis as any).browser ?? (globalThis as any).chrome;
+  extensionApi?.storage?.onChanged?.addListener((changes: Record<string, any>, area: string) => {
+    if (area === 'local' && changes[SETTINGS_KEY]) render();
+  });
   render();
 
   if (typeof globalThis !== 'undefined') {
@@ -450,8 +417,8 @@
       fetchRepoData,
       copyText,
       render,
-      readSettings,
-      writeSettings,
+      loadSettings,
+      normalizeSettings,
       CACHE_PREFIX,
       COLLAPSE_KEY,
       SETTINGS_KEY,
