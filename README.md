@@ -53,7 +53,8 @@ Temporary add-ons are removed when Firefox restarts. For permanent use, sign the
 
 ```bash
 npm ci                         # install dev dependencies (TypeScript, Vitest)
-./scripts/build.sh             # compile content.ts and popup.ts, then pack dist/github-extra.zip
+./scripts/build.sh             # normal build → dist/github-extra.zip
+./scripts/build.sh debug       # debug build → dist/github-extra-debug.zip (<version>-debug)
 ./scripts/make_icons.sh        # regenerate src/icons/*.png (48/96/128 px)
 ```
 
@@ -73,7 +74,12 @@ CI (`.github/workflows/ci.yml`) runs `npm test` and the build check on every pus
 
 ## Releases
 
-Releases are fully automated by `.github/workflows/release.yml`. On every push to `main` the workflow runs tests, builds the zip and publishes a GitHub release tagged `v<version>` with two archives attached (`github-extra.zip` and `github-extra-<version>.zip`). If the release for the current version already exists, the run exits early — nothing is re-published.
+Releases are fully automated by `.github/workflows/release.yml`. On every push to `main` the workflow runs tests and builds two variants:
+
+- **Debug** — `github-extra-debug.zip` for self-hosting/testing; its manifest version is `<version>-debug` (e.g. `1.2.3-debug`). It is published first as a GitHub pre-release tagged `v<version>-debug`.
+- **Release** — `github-extra.zip` with the normal numeric version (e.g. `1.2.3`) for uploading to AMO. It is published as a GitHub release tagged `v<version>` with `github-extra-<version>.zip` attached.
+
+AMO accepts only numeric version strings, so the `-debug` variant is not meant for AMO upload. If the release for the current version already exists, the run exits early — nothing is re-published. CI also builds and uploads both zips as workflow artifacts.
 
 The version lives in `src/manifest.json` (mirrored in `package.json`) and the tag is taken from it. To cut a new release, run the workflow manually from the **Actions** tab (*Release → Run workflow*) and pick a bump type:
 

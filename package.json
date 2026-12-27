@@ -1,6 +1,6 @@
 {
   "name": "github-extra",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -8,7 +8,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build": "bash scripts/build.sh",
-    "ci": "npm test && npm run build"
+    "build:debug": "bash scripts/build.sh debug",
+    "ci": "npm test && npm run build && npm run build:debug"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",

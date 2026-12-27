@@ -55,37 +55,68 @@ jobs:
           VERSION=$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' src/manifest.json | head -n1)
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "debug_tag=v${VERSION}-debug" >> "$GITHUB_OUTPUT"
 
-      - name: Check if the release already exists
+      - name: Check if releases already exist
         id: guard
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
+          DEBUG_TAG="${{ steps.ver.outputs.debug_tag }}"
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
-            echo "Release ${TAG} already exists - nothing to do"
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+            EXISTS=true
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            EXISTS=false
           fi
+          if gh release view "${DEBUG_TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            DEBUG_EXISTS=true
+          else
+            DEBUG_EXISTS=false
+          fi
+          if [ "${EXISTS}" = true ] && [ "${DEBUG_EXISTS}" = true ]; then
+            BUILD=false
+          else
+            BUILD=true
+          fi
+          echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "debug_exists=${DEBUG_EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
-        if: steps.guard.outputs.exists == 'false'
+        if: steps.guard.outputs.build == 'true'
         run: npm ci
 
       - name: Run tests
-        if: steps.guard.outputs.exists == 'false'
+        if: steps.guard.outputs.build == 'true'
         run: npm test
 
-      - name: Build extension zip
-        if: steps.guard.outputs.exists == 'false'
+      - name: Build extension zips
+        if: steps.guard.outputs.build == 'true'
         run: |
           npm run build
+          npm run build:debug
           cp dist/github-extra.zip "dist/github-extra-${{ steps.ver.outputs.version }}.zip"
+          cp dist/github-extra-debug.zip "dist/github-extra-${{ steps.ver.outputs.version }}-debug.zip"
           ls -lh dist/
 
-      - name: Publish GitHub release
-        if: steps.guard.outputs.exists == 'false'
+      - name: Publish debug release
+        if: steps.guard.outputs.build == 'true' && steps.guard.outputs.debug_exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.debug_tag }}"
+          VER="${{ steps.ver.outputs.version }}"
+          gh release create "${TAG}" \
+            --target "$(git rev-parse HEAD)" \
+            --prerelease \
+            --title "GitHub Extra ${TAG}" \
+            --generate-notes \
+            dist/github-extra-debug.zip \
+            "dist/github-extra-${VER}-debug.zip"
+
+      - name: Publish release
+        if: steps.guard.outputs.build == 'true' && steps.guard.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

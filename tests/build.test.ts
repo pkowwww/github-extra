@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -26,5 +26,23 @@ describe('build', () => {
     expect(names).toContain('icons/icon-128.png');
     expect(names).not.toContain('src/manifest.json');
     expect(names.some((n) => n.startsWith('icons/'))).toBe(true);
+  });
+
+  it('produces a debug zip with -debug version suffix', () => {
+    execFileSync('bash', ['scripts/build.sh', 'debug'], { cwd: root, stdio: 'pipe' });
+    const zipPath = path.join(root, 'dist/github-extra-debug.zip');
+    expect(existsSync(zipPath)).toBe(true);
+
+    const names = listZip(zipPath);
+    expect(names).toContain('manifest.json');
+    expect(names).toContain('content.js');
+    expect(names).toContain('popup.html');
+    expect(names).toContain('popup.js');
+
+    const normal = JSON.parse(readFileSync(path.join(root, 'src/manifest.json'), 'utf8'));
+    const debugManifest = JSON.parse(
+      execFileSync('unzip', ['-p', zipPath, 'manifest.json'], { encoding: 'utf8' })
+    );
+    expect(debugManifest.version).toBe(`${normal.version}-debug`);
   });
 });

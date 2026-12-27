@@ -32,11 +32,20 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build extension zip
+      - name: Build release zip
         run: npm run build
 
-      - name: Upload built zip
+      - name: Build debug zip
+        run: npm run build:debug
+
+      - name: Upload release zip
         uses: actions/upload-artifact@v4
         with:
           name: github-extra-zip
           path: dist/github-extra.zip
+
+      - name: Upload debug zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-extra-debug-zip
+          path: dist/github-extra-debug.zip
