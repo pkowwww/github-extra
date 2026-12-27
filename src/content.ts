@@ -214,12 +214,12 @@
     shadow.append(style);
 
     const panel = el('div', 'panel');
-    const meta = el('div', 'meta', 'загрузка…');
+    const meta = el('div', 'meta', 'loading…');
     const buttons = el('div', 'buttons');
 
     const collapseBtn = el('button', 'btn-icon', '—');
     collapseBtn.type = 'button';
-    collapseBtn.title = 'Свернуть';
+    collapseBtn.title = 'Collapse';
     collapseBtn.onclick = () => toggleCollapsed(true);
 
     const groupNodes: Record<SettingsGroup, HTMLElement[]> = {
@@ -231,7 +231,7 @@
 
     const pill = el('button', 'collapsed hidden');
     pill.type = 'button';
-    pill.title = 'Развернуть GitHub Extra';
+    pill.title = 'Expand GitHub Extra';
     pill.append(el('span', null, 'GH+ ' + owner + '/' + repo));
     pill.onclick = () => toggleCollapsed(false);
 
@@ -256,7 +256,7 @@
       b.onclick = async () => {
         const val = typeof getValue === 'function' ? getValue() : getValue;
         const ok = await copyText(val);
-        b.textContent = ok ? 'скопировано' : 'ошибка';
+        b.textContent = ok ? 'copied' : 'error';
         setTimeout(() => { b.textContent = label; }, 900);
       };
       buttons.append(b);
@@ -276,7 +276,7 @@
       b.onclick = () => {
         const url = typeof getUrl === 'function' ? getUrl() : getUrl;
         window.open(url, '_blank', 'noopener');
-        b.textContent = 'открыто';
+        b.textContent = 'opened';
         setTimeout(() => { b.textContent = label; }, 900);
       };
       buttons.append(b);
@@ -294,7 +294,7 @@
     addCopyBtn('shallow', 'git clone --depth 1 https://github.com/' + owner + '/' + repo + '.git', 'clone');
     addCopyBtn('gh', 'gh repo clone ' + owner + '/' + repo, 'clone');
     const zipBtn = addCopyBtn('zip', zipUrl, 'archive');
-    addOpenBtn('dl', zipUrl, 'Скачать архив текущей ветки', 'archive');
+    addOpenBtn('dl', zipUrl, 'Download archive of current branch', 'archive');
     if (parts[2] === 'blob' && parts.length >= 5) {
       addCopyBtn('raw', 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + parts[3] + '/' + parts.slice(4).join('/'), 'raw');
     }
@@ -339,7 +339,7 @@
     const { owner, repo, parts } = info;
     const ui = buildPanel(owner, repo, parts, settings);
     const branch = getCurrentBranch(parts);
-    ui.setMeta('ветка ' + branch);
+    ui.setMeta('branch ' + branch);
     document.body.append(ui.host);
 
     try {
@@ -347,7 +347,7 @@
       if (token !== renderToken) return;
 
       if (!data) {
-        ui.setMeta(rateLimited ? 'API лимит исчерпан' : 'ветка ' + branch);
+        ui.setMeta(rateLimited ? 'API rate limit exceeded' : 'branch ' + branch);
         return;
       }
 
@@ -355,16 +355,16 @@
 
       const bits: string[] = [];
       if (typeof data.size === 'number') bits.push((data.size / 1024).toFixed(1) + ' MiB');
-      if (data.default_branch) bits.push('ветка ' + data.default_branch);
+      if (data.default_branch) bits.push('branch ' + data.default_branch);
       if (data.language) bits.push(data.language);
       if (data.license && data.license.spdx_id && data.license.spdx_id !== 'NOASSERTION') bits.push(data.license.spdx_id);
-      if (data.created_at) bits.push('создан ' + data.created_at.slice(0, 10));
+      if (data.created_at) bits.push('created ' + data.created_at.slice(0, 10));
       if (typeof data.stargazers_count === 'number') bits.push('★ ' + data.stargazers_count);
       if (data.archived) bits.push('ARCHIVED');
 
       ui.setMeta(bits.join(' · '));
     } catch {
-      if (token === renderToken) ui.setMeta('ветка ' + branch);
+      if (token === renderToken) ui.setMeta('branch ' + branch);
     }
   }
 

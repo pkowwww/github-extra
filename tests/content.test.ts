@@ -168,7 +168,7 @@ describe('render', () => {
     expect(shadow).toBeTruthy();
     expect(shadow.textContent).toContain('pkowwww/github-extra');
     expect(shadow.textContent).toContain('2.0 MiB');
-    expect(shadow.textContent).toContain('ветка main');
+    expect(shadow.textContent).toContain('branch main');
     expect(shadow.textContent).toContain('★ 7');
 
     const labels = [...shadow.querySelectorAll('button.copy')].map((b) => b.textContent);

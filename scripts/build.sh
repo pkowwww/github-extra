@@ -13,10 +13,10 @@ if command -v zip >/dev/null 2>&1; then
 elif command -v 7z >/dev/null 2>&1; then
   (cd dist/stage && 7z a -tzip ../github-extra.zip . >/dev/null)
 else
-  echo "Нужен zip или 7z" >&2
+  echo "zip or 7z is required" >&2
   exit 1
 fi
-echo "Собрано: dist/github-extra.zip ($(du -h dist/github-extra.zip | cut -f1))"
+echo "Built: dist/github-extra.zip ($(du -h dist/github-extra.zip | cut -f1))"
 if command -v unzip >/dev/null 2>&1; then
   unzip -l dist/github-extra.zip
 fi
