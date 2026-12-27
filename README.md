@@ -3,7 +3,6 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Firefox](https://img.shields.io/badge/firefox-128%2B-orange)](#install)
 [![Manifest V3](https://img.shields.io/badge/manifest-V3-blue)](src/manifest.json)
-[![Vibe coded](https://img.shields.io/badge/vibe-coded-8A2BE2)](https://github.com/danielrosehill/Is-Vibe-Coded)
 
 Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. Vanilla JS, one content script, zero dependencies, no build toolchain required.
 
