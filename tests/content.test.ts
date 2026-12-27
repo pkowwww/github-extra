@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-let lib;
+let lib: any;
 
 beforeAll(async () => {
-  await import('../src/content.js');
-  lib = globalThis.__githubExtra;
+  await import('../src/content');
+  lib = (globalThis as any).__githubExtra;
   expect(lib).toBeTruthy();
 });
 
@@ -45,6 +45,10 @@ describe('branch detection', () => {
     expect(lib.getCurrentBranch(['owner', 'repo', 'tree', 'dev'])).toBe('dev');
   });
 
+  it('uses blob path when present', () => {
+    expect(lib.getCurrentBranch(['owner', 'repo', 'blob', 'dev', 'file.txt'])).toBe('dev');
+  });
+
   it('falls back to meta default branch', () => {
     document.head.innerHTML = '<meta name="octolytics-dimension-repository_default_branch" content="trunk">';
     expect(lib.getCurrentBranch(['owner', 'repo'])).toBe('trunk');
@@ -61,7 +65,7 @@ describe('theme', () => {
 
   it('falls back to matchMedia', () => {
     const original = window.matchMedia;
-    window.matchMedia = vi.fn(() => ({ matches: true }));
+    window.matchMedia = vi.fn(() => ({ matches: true })) as any;
     try {
       expect(lib.isDarkTheme()).toBe(true);
     } finally {
@@ -107,6 +111,25 @@ describe('fetchRepoData', () => {
     const res = await lib.fetchRepoData('owner', 'repo-rate');
     expect(res).toMatchObject({ data: null, rateLimited: true });
   });
+
+  it('falls back to stale cache when rate limited', async () => {
+    localStorage.setItem(
+      lib.CACHE_PREFIX + 'owner/stale',
+      JSON.stringify({ ts: Date.now() - lib.CACHE_TTL - 1, data: { size: 4 } })
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }));
+    const res = await lib.fetchRepoData('owner', 'stale');
+    expect(res).toMatchObject({ data: { size: 4 }, fromCache: true, stale: true });
+  });
+});
+
+describe('settings', () => {
+  it('uses defaults and persists values', () => {
+    expect(lib.readSettings()).toEqual({ clone: true, archive: true, raw: true, slug: true, stats: true });
+    const settings = { clone: false, archive: true, raw: false, slug: true, stats: false };
+    lib.writeSettings(settings);
+    expect(lib.readSettings()).toEqual(settings);
+  });
 });
 
 describe('copyText', () => {
@@ -137,7 +160,7 @@ describe('render', () => {
 
     const host = document.getElementById('gh-extra-host');
     expect(host).toBeTruthy();
-    const shadow = host.shadowRoot;
+    const shadow = host!.shadowRoot!;
     expect(shadow).toBeTruthy();
     expect(shadow.textContent).toContain('pkowwww/github-extra');
     expect(shadow.textContent).toContain('2.0 MiB');
@@ -146,5 +169,39 @@ describe('render', () => {
 
     const labels = [...shadow.querySelectorAll('button.copy')].map((b) => b.textContent);
     expect(labels).toEqual(expect.arrayContaining(['ssh', 'https', 'shallow', 'gh', 'zip', 'slug']));
+  });
+
+  it('applies saved settings to the panel', async () => {
+    lib.writeSettings({ clone: false, archive: true, raw: true, slug: false, stats: false });
+    window.history.replaceState({}, '', '/pkowwww/github-extra');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ size: 2048, default_branch: 'main' })
+    }));
+
+    await lib.render();
+
+    const shadow = document.getElementById('gh-extra-host')!.shadowRoot!;
+    const visible = [...shadow.querySelectorAll('button.copy')]
+      .filter((b) => !b.classList.contains('hidden'))
+      .map((b) => b.textContent);
+    expect(visible).toEqual(expect.arrayContaining(['zip', 'dl']));
+    expect(visible).not.toContain('ssh');
+    expect(visible).not.toContain('slug');
+    expect(shadow.querySelector('.meta')!.classList.contains('hidden')).toBe(true);
+  });
+
+  it('builds zip archive URL from blob branch', async () => {
+    window.history.replaceState({}, '', '/owner/repo/blob/dev/src/file.ts');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ default_branch: 'main' })
+    }));
+
+    await lib.render();
+
+    const shadow = document.getElementById('gh-extra-host')!.shadowRoot!;
+    const zip = [...shadow.querySelectorAll('button.copy')].find((b) => b.textContent === 'zip');
+    expect(zip?.getAttribute('title')).toBe('https://github.com/owner/repo/archive/refs/heads/dev.zip');
   });
 });

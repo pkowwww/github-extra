@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p dist
+rm -rf dist/stage
+mkdir -p dist/stage
+./node_modules/.bin/tsc -p tsconfig.json
+cp src/manifest.json dist/stage/manifest.json
+cp -R src/icons dist/stage/icons
 rm -f dist/github-extra.zip
 if command -v zip >/dev/null 2>&1; then
-  (cd src && zip -r -q ../dist/github-extra.zip . -x '*.DS_Store' '__MACOSX/*')
+  (cd dist/stage && zip -r -q ../github-extra.zip . -x '*.DS_Store' '__MACOSX/*')
 elif command -v 7z >/dev/null 2>&1; then
-  (cd src && 7z a -tzip ../dist/github-extra.zip . >/dev/null)
+  (cd dist/stage && 7z a -tzip ../github-extra.zip . >/dev/null)
 else
   echo "Нужен zip или 7z" >&2
   exit 1

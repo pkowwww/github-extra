@@ -3,8 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'happy-dom',
-    include: ['tests/**/*.test.js'],
+    include: ['tests/**/*.test.ts'],
     clearMocks: true,
-    setupFiles: ['tests/setup.js']
+    setupFiles: ['tests/setup.ts']
   }
 });

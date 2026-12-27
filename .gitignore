@@ -7,4 +7,3 @@ web-ext-artifacts/
 __pycache__/
 node_modules/
 .vitest/
-*.sh

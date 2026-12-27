@@ -4,7 +4,7 @@
 [![Firefox](https://img.shields.io/badge/firefox-128%2B-orange)](#install)
 [![Manifest V3](https://img.shields.io/badge/manifest-V3-blue)](src/manifest.json)
 
-Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. Vanilla JS, one content script, zero dependencies, no build toolchain required.
+Lightweight Firefox MV3 extension that adds a compact floating panel on every GitHub repository page — quick clone commands, archive links and repo stats in one click. TypeScript source compiled to one vanilla JS content script, zero runtime dependencies.
 
 ## Features
 
@@ -25,11 +25,12 @@ Click a button and the command is copied to the clipboard (shown in the tooltip 
 
 ### Repo stats
 
-One line under the buttons shows size (MiB), default branch, primary language, license (SPDX id), creation date, ★ stars and an `ARCHIVED` flag. Data comes from a single unauthenticated request to `api.github.com` and is cached in `localStorage` for **30 minutes**, so the 60 req/h rate limit is rarely hit. When the limit is exhausted the panel just falls back to showing the current branch.
+One line under the buttons shows size (MiB), default branch, primary language, license (SPDX id), creation date, ★ stars and an `ARCHIVED` flag. Data comes from a single unauthenticated request to `api.github.com` and is cached in `localStorage` for **30 minutes**, so the 60 req/h rate limit is rarely hit. When the limit is exhausted or the request fails, expired cached stats are shown instead.
 
 ### Panel UI
 
 - Collapsible — folds into a small `GH+ owner/repo` pill, state is remembered
+- Settings (⚙) — toggle clone commands, archive buttons, `raw`, `slug` and the stats line; saved in `localStorage`
 - Follows GitHub's dark/light theme automatically
 - All styles are isolated in a **Shadow DOM**: nothing leaks in or out, and GitHub CSS can't break the panel
 - Follows SPA navigation (`turbo:load` / `turbo:render` / `popstate`) without reloads
@@ -48,20 +49,21 @@ Temporary add-ons are removed when Firefox restarts. For permanent use, sign the
 ## Build
 
 ```bash
-./scripts/build.sh             # → dist/github-extra.zip (manifest.json at archive root)
-python3 scripts/make_icons.py  # regenerate src/icons/*.png (48/96/128 px)
+npm ci                         # install dev dependencies (TypeScript, Vitest)
+./scripts/build.sh             # compile content.ts → content.js and pack dist/github-extra.zip
+./scripts/make_icons.sh        # regenerate src/icons/*.png (48/96/128 px)
 ```
 
 Requirements:
 
+- Node.js + npm — TypeScript compiler and tests (dev only, nothing ships)
 - `zip` or `7z` — for packaging
-- `python3` — only needed to regenerate the icons (stdlib only, no pip packages)
 
 ## Tests
 
 ```bash
-npm install
-npm test        # vitest: repo parsing, theme, cache, API, panel rendering, manifest, build output
+npm ci
+npm test        # vitest: repo parsing, theme, cache, API, settings, panel rendering, manifest, build output
 ```
 
 CI (`.github/workflows/ci.yml`) runs `npm test` and the build check on every push to `main` and on every pull request, and uploads the built zip as an artifact.
@@ -76,13 +78,13 @@ The version lives in `src/manifest.json` (mirrored in `package.json`) and the ta
 - `minor` → 1.3.0 — new features
 - `major` → 2.0.0 — breaking changes
 
-Under the hood this runs `python3 scripts/bump_version.py <type>`, which bumps the version in `manifest.json` and `package.json` in sync and commits the change; the release with the new tag is published right after.
+Under the hood this runs `bash scripts/bump_version.sh <type>`, which bumps the version in `manifest.json` and `package.json` in sync and commits the change; the release with the new tag is published right after.
 
 ## Firefox Add-ons (AMO) readiness
 
 The codebase is kept compliant with the [AMO Add-on Policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) so the listing passes automated and manual review without friction:
 
-- **No remote code.** Everything (panel logic, styles, icons) ships inside the package; there is no `eval`, no remote `<script>`, no minification or obfuscation.
+- **No remote code.** Everything (panel logic, styles, icons) ships inside the package; TypeScript is compiled ahead of time to readable JS, with no `eval`, no remote `<script>`, no minification or obfuscation.
 - **Minimal permissions.** No `host_permissions` at all: the single stats request goes to `api.github.com`, which is CORS-open, so the content script does not need elevated access. The only thing requested is a content script on `github.com/*`.
 - **Data collection disclosure.** The manifest declares `data_collection_permissions: { required: ["none"] }` (mandatory for new AMO submissions since November 2025). Cache and UI state live only in the user's own `localStorage`.
 - **No HTML injection.** All panel markup is built with DOM APIs (`createElement` / `textContent`), no `innerHTML` anywhere.
@@ -100,7 +102,7 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 
 - The only network request is `GET https://api.github.com/repos/<owner>/<repo>` — unauthenticated, at most one per repo per 30 minutes (cache).
 - No accounts, no analytics, no telemetry, no remote code.
-- Cache and the collapsed/expanded state live entirely in the page's `localStorage` under the `gh-extra:` prefix.
+- Cache, settings and the collapsed/expanded state live entirely in the page's `localStorage` under the `gh-extra:` prefix.
 
 ## Project structure
 
@@ -112,14 +114,15 @@ To publish: build the zip, upload it at [addons.mozilla.org/developers](https://
 │       └── release.yml  # tests + build + GitHub release on push to main
 ├── src/
 │   ├── manifest.json    # MV3 manifest · Firefox ≥ 128 · content script on github.com/*
-│   ├── content.js       # the whole extension: panel, clipboard, cache, API
-│   └── icons/           # icon-48/96/128.png, generated by make_icons.py
+│   ├── content.ts       # the whole extension: panel, settings, clipboard, cache, API
+│   └── icons/           # icon-48/96/128.png, generated by make_icons.sh
 ├── scripts/
-│   ├── build.sh         # packs src/ into dist/github-extra.zip
-│   ├── make_icons.py    # draws the icons without any image libraries
-│   └── bump_version.py  # bumps the version in manifest.json + package.json
+│   ├── build.sh         # compiles content.ts and packs dist/github-extra.zip
+│   ├── make_icons.sh    # regenerates the icons without external tools
+│   └── bump_version.sh  # bumps the version in manifest.json + package.json
 ├── tests/               # vitest suite: content logic, manifest, build output
-├── vitest.config.js
+├── tsconfig.json
+├── vitest.config.ts
 ├── package.json
 └── dist/                # build output (gitignored)
 ```

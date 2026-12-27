@@ -6,12 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function listZip(zipPath) {
-  const out = execFileSync(
-    'python3',
-    ['-c', "import zipfile,sys; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", zipPath],
-    { encoding: 'utf8' }
-  );
+function listZip(zipPath: string): string[] {
+  const out = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
   return out.trim().split('\n').filter(Boolean);
 }
 
