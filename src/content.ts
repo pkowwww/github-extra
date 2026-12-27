@@ -188,66 +188,39 @@
     host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483647;';
 
     const shadow = host.attachShadow({ mode: 'open' });
-    const dark = isDarkTheme();
-
-    const vars = dark
-      ? '--bg:#0d1117;--bg2:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#3fb950;--danger:#f85149;'
-      : '--bg:#ffffff;--bg2:#f6f8fa;--border:#d0d7de;--text:#1f2328;--muted:#656d76;--accent:#1f883d;--danger:#cf222e;';
 
     const style = document.createElement('style');
     style.textContent = `
       :host { all: initial; }
       * { box-sizing: border-box; }
-      ${vars}
       .panel {
-        display:flex;flex-direction:column;gap:8px;min-width:220px;max-width:340px;
-        padding:8px 10px;background:var(--bg);border:1px solid var(--border);
-        border-radius:8px;color:var(--text);
-        font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-        box-shadow:0 8px 24px rgba(0,0,0,.25);
+        display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 10px;
+        max-width:calc(100vw - 32px);background:#111;border:1px solid #3a3a3a;
+        color:#c4c4c4;font:12px monospace;
       }
-      .head { display:flex;align-items:center;justify-content:space-between;gap:8px; }
-      .title { display:flex;align-items:center;gap:6px;font-weight:600; }
-      .dot { width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;flex:0 0 auto; }
-      .repo { color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px; }
-      .btn-icon {
-        background:var(--bg2);border:1px solid var(--border);color:var(--text);
-        border-radius:5px;cursor:pointer;padding:2px 6px;font:inherit;line-height:1;
+      .buttons { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
+      .meta { color:#c4c4c4; }
+      button.copy, .btn-icon {
+        background:#181818;border:1px solid #3a3a3a;color:#f2f2f2;
+        font:inherit;cursor:pointer;
       }
-      .btn-icon:hover { border-color:var(--accent); }
-      .meta { color:var(--muted);font-size:11px;display:flex;flex-wrap:wrap;gap:6px; }
-      .buttons { display:flex;flex-wrap:wrap;gap:6px; }
-      button.copy {
-        background:var(--bg2);border:1px solid var(--border);color:var(--text);
-        font:inherit;padding:3px 7px;border-radius:5px;cursor:pointer;
-      }
-      button.copy:hover, button.copy.ok { border-color:var(--accent);color:var(--accent); }
       .collapsed {
-        display:flex;align-items:center;gap:6px;padding:5px 9px;
-        background:var(--bg);border:1px solid var(--border);border-radius:999px;
-        color:var(--text);font:12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-        cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);
+        display:flex;align-items:center;gap:8px;padding:6px 10px;
+        background:#111;border:1px solid #3a3a3a;color:#c4c4c4;
+        font:12px monospace;cursor:pointer;
       }
-      .collapsed:hover { border-color:var(--accent); }
       .hidden { display:none !important; }
     `;
     shadow.append(style);
 
     const panel = el('div', 'panel');
-    const head = el('div', 'head');
-
-    const title = el('div', 'title');
-    title.append(el('span', 'dot'), el('span', null, 'GH+'), el('span', 'repo', owner + '/' + repo));
+    const meta = el('div', 'meta', 'загрузка…');
+    const buttons = el('div', 'buttons');
 
     const collapseBtn = el('button', 'btn-icon', '—');
     collapseBtn.type = 'button';
     collapseBtn.title = 'Свернуть';
     collapseBtn.onclick = () => toggleCollapsed(true);
-
-    head.append(title, collapseBtn);
-
-    const meta = el('div', 'meta', 'загрузка…');
-    const buttons = el('div', 'buttons');
 
     const groupNodes: Record<SettingsGroup, HTMLElement[]> = {
       clone: [],
@@ -259,7 +232,7 @@
     const pill = el('button', 'collapsed hidden');
     pill.type = 'button';
     pill.title = 'Развернуть GitHub Extra';
-    pill.append(el('span', 'dot'), el('span', null, 'GH+ ' + owner + '/' + repo));
+    pill.append(el('span', null, 'GH+ ' + owner + '/' + repo));
     pill.onclick = () => toggleCollapsed(false);
 
     function toggleCollapsed(state: boolean) {
@@ -283,9 +256,8 @@
       b.onclick = async () => {
         const val = typeof getValue === 'function' ? getValue() : getValue;
         const ok = await copyText(val);
-        b.textContent = ok ? '✓' : 'ошибка';
-        b.classList.toggle('ok', ok);
-        setTimeout(() => { b.textContent = label; b.classList.remove('ok'); }, 900);
+        b.textContent = ok ? 'скопировано' : 'ошибка';
+        setTimeout(() => { b.textContent = label; }, 900);
       };
       buttons.append(b);
       groupNodes[group].push(b);
@@ -304,9 +276,8 @@
       b.onclick = () => {
         const url = typeof getUrl === 'function' ? getUrl() : getUrl;
         window.open(url, '_blank', 'noopener');
-        b.textContent = '✓';
-        b.classList.add('ok');
-        setTimeout(() => { b.textContent = label; b.classList.remove('ok'); }, 900);
+        b.textContent = 'открыто';
+        setTimeout(() => { b.textContent = label; }, 900);
       };
       buttons.append(b);
       groupNodes[group].push(b);
@@ -341,7 +312,7 @@
     }
 
     applySettings();
-    panel.append(head, meta, buttons);
+    panel.append(buttons, meta, collapseBtn);
 
     return {
       host,

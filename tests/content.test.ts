@@ -201,6 +201,22 @@ describe('render', () => {
     expect(shadow.querySelector('.meta')!.classList.contains('hidden')).toBe(true);
   });
 
+  it('uses compact 1.0.0 dark panel visuals', async () => {
+    window.history.replaceState({}, '', '/pkowwww/github-extra');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+
+    await lib.render();
+
+    const shadow = document.getElementById('gh-extra-host')!.shadowRoot!;
+    const style = shadow.querySelector('style')!.textContent || '';
+    expect(style).toContain('background:#111');
+    expect(style).toContain('border:1px solid #3a3a3a');
+    expect(style).toContain('font:12px monospace');
+    expect(style).toContain('background:#181818');
+    expect(style).toContain('color:#f2f2f2');
+    expect(shadow.querySelector('.head')).toBeNull();
+  });
+
   it('builds zip archive URL from blob branch', async () => {
     window.history.replaceState({}, '', '/owner/repo/blob/dev/src/file.ts');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

@@ -33,8 +33,8 @@ Click the extension icon in the toolbar to toggle clone commands, archive button
 
 ### Panel UI
 
+- Compact dark bar in the 1.0.0 style — inline buttons and stats, monospace font
 - Collapsible — folds into a small `GH+ owner/repo` pill, state is remembered
-- Follows GitHub's dark/light theme automatically
 - All styles are isolated in a **Shadow DOM**: nothing leaks in or out, and GitHub CSS can't break the panel
 - Follows SPA navigation (`turbo:load` / `turbo:render` / `popstate`) without reloads
 - Runs only on repository pages: settings, marketplace, explore, notifications, etc. are skipped
