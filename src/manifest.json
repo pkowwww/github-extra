@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GitHub Extra",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Quick clone commands, archive links and repository stats on GitHub.",
   "homepage_url": "https://github.com/pkowwww/github-extra",
   "author": "pkowwww",
